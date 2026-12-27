@@ -38,14 +38,36 @@ deployment target is macOS 14.
 
 He lives in the menu bar, with settings for clicks, mischief, direction and speed.
 
-**Accessibility permission.** macOS asks for this on first launch. Dozbit needs it
-to send scroll events to other apps. The app is signed locally, so macOS may ask
-again after you rebuild.
+### Before you allow him: the scary macOS warning
 
-**Privacy.** Dozbit makes no network connections. He looks up the frontmost app's
-window position so he knows where to scroll. A log of input on his own panel, for
-tuning latency, is off by default:
-`defaults write studio.darkroom.dozbit eventLog -bool YES`, then relaunch.
+To scroll other apps, Dozbit needs a permission that macOS words very strongly.
+Since macOS 27.3 it's called **System & App Protection Override**, and macOS warns
+that your Mac "will not be able to keep your data private and secure" if you allow
+it. Earlier versions call it Accessibility or something similar.
+
+The warning is accurate about the permission: it would let an app control your Mac
+and see what's on it. macOS has no smaller "just let it scroll" option that we know
+of. Here is what Dozbit does with it:
+
+- He sends scroll events to the frontmost app. That's all he uses it for.
+- To know where to scroll, he looks up the position of that app's front window.
+- He doesn't read your screen, your typing or your files, and he makes no network
+  connections.
+
+You don't have to take our word for it: the scrolling is all in
+[`ScrollInjector.swift`](Sources/DozbitApp/ScrollInjector.swift), and it's short.
+**Whether that's a fair trade is your decision.** Without the permission he still
+rolls, naps and gets up to things; he just can't scroll your apps.
+
+- **If macOS doesn't ask**, choose *Allow Scrolling (Accessibility)…* in his menu,
+  or open System Settings > Privacy & Security and add `Dozbit.app` yourself.
+- **Choose Apps**, in the same warning, limits an app to the ones you pick. We
+  haven't confirmed that his scrolling works that way.
+- **If you rebuild him**, macOS may treat him as a new app and need permission again.
+- **To take it back**, remove him from the same list.
+
+A log of input on his own panel, for tuning latency, is off by default. To turn it
+on: `defaults write studio.darkroom.dozbit eventLog -bool YES`, then relaunch.
 
 ## Make him yours
 
