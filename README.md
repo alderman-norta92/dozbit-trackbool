@@ -59,10 +59,14 @@ You don't have to take our word for it: the scrolling is all in
 **Whether that's a fair trade is your decision.** Without the permission he still
 rolls, naps and gets up to things; he just can't scroll your apps.
 
-- **If macOS doesn't ask**, choose *Allow Scrolling (Accessibility)…* in his menu,
+- **If macOS doesn't ask**, choose *Allow Scrolling…* in his menu,
   or open System Settings > Privacy & Security and add `Dozbit.app` yourself.
 - **Choose Apps**, in the same warning, limits an app to the ones you pick. We
   haven't confirmed that his scrolling works that way.
+- **An outline or icon at the notch or in the menu bar** while you scroll is macOS
+  showing that an app is controlling another one. It stays for a minute or two. To
+  turn it off for Dozbit, click the ⓘ next to him in the same settings list and
+  turn off **Live Activity**. A small menu bar icon may remain.
 - **If you rebuild him**, macOS may treat him as a new app and need permission again.
 - **To take it back**, remove him from the same list.
 

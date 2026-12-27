@@ -44,6 +44,10 @@ final class DozbitModel {
     private var spin = 0.0                     // twist, rad / s
     private(set) var pressed = false
     private var lastActive: TimeInterval
+    /// Finger travel since it last rested. A resting finger is never perfectly
+    /// still, so tiny movements don't count as rolling him.
+    private var wobble = SIMD2<Double>(0, 0)
+    private static let wobbleLimit = 3.0
     private var lastCatch: TimeInterval = -1
     private var lastFlick: TimeInterval = -1
     private var arcSinceTick = 0.0
@@ -92,8 +96,12 @@ final class DozbitModel {
     /// scroll the frontmost app by the same motion.
     func drag(_ d: SIMD2<Double>) {
         trueOrientation = rotation(for: d) * trueOrientation
-        lastActive = now
-        settled = false
+        wobble += d
+        if !pressed || simd_length(wobble) > Self.wobbleLimit {
+            wobble = .zero
+            lastActive = now
+            settled = false
+        }
         if advanceDetent(simd_length(d)) { Ticker.shared.tick(intensity: 0.3) }
         scroll(d)
     }
@@ -127,6 +135,11 @@ final class DozbitModel {
     func setPressed(_ down: Bool) {
         if down {
             if coasting { target?.dozbitScroll(.zero, phase: .momentumEnded); coasting = false }
+            // Under a finger he only moves with it. Otherwise a roll that was
+            // too fresh to catch would carry on after the finger lifts.
+            velocity = .zero
+            spin = 0
+            wobble = .zero
             target?.dozbitScroll(.zero, phase: .began)
             // Touched in the middle of something? Look guilty.
             if trick != nil { caughtUntil = now + 0.5 }

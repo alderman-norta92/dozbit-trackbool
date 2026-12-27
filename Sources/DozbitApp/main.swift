@@ -17,8 +17,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for type in TouchletRegistry.all where Settings.isVisible(type.name) {
             show(type)
         }
-        ScrollInjector.shared.start()
         if !ScrollInjector.isTrusted { ScrollInjector.requestTrust() }
+    }
+
+    func applicationWillTerminate(_ note: Notification) {
+        for panel in panels.values { panel.touchlet.didDisappear() }
     }
 
     private func show(_ type: any Touchlet.Type) {
@@ -79,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         if !ScrollInjector.isTrusted {
-            let ax = NSMenuItem(title: "Allow Scrolling (Accessibility)…", action: #selector(askTrust), keyEquivalent: "")
+            let ax = NSMenuItem(title: "Allow Scrolling…", action: #selector(askTrust), keyEquivalent: "")
             ax.target = self
             menu.addItem(ax)
         }

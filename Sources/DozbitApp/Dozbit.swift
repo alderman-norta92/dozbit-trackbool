@@ -34,7 +34,7 @@ final class Dozbit: NSObject, Touchlet, PointerHandler {
     private var downTime: TimeInterval = 0
     private var downTravel = 0.0
     private var caughtOnDown = false
-    private var windowGrab: (mouse: CGPoint, origin: CGPoint)?
+    private var windowGrab: (mouse: CGPoint, origin: CGPoint, point: CGPoint)?
     private var scrollSamples: [(t: TimeInterval, d: SIMD2<Double>)] = []
 
     // Frame scheduling
@@ -73,6 +73,9 @@ final class Dozbit: NSObject, Touchlet, PointerHandler {
     func didDisappear() {
         link?.invalidate()
         link = nil
+        // Don't leave a scroll half finished, or resume it when he's back.
+        surface.releaseAll()
+        engine.stop()
     }
 
     // MARK: Frames
@@ -145,7 +148,7 @@ final class Dozbit: NSObject, Touchlet, PointerHandler {
                 downTravel = 0
             } else if let w = surface.window {
                 mode = .movingWindow
-                windowGrab = (NSEvent.mouseLocation, w.frame.origin)
+                windowGrab = (NSEvent.mouseLocation, w.frame.origin, p)
             }
         }
         pointers[id] = p
@@ -162,8 +165,9 @@ final class Dozbit: NSObject, Touchlet, PointerHandler {
                 if m != g.mouse {
                     w.setFrameOrigin(CGPoint(x: g.origin.x + m.x - g.mouse.x, y: g.origin.y + m.y - g.mouse.y))
                 } else {
-                    // Touches may not move the cursor; fall back to view deltas.
-                    w.setFrameOrigin(CGPoint(x: w.frame.origin.x + p.x - old.x, y: w.frame.origin.y + p.y - old.y))
+                    // Touches may not move the cursor. `p` is relative to the
+                    // window, which moves too: keep the grabbed point under the finger.
+                    w.setFrameOrigin(CGPoint(x: w.frame.origin.x + p.x - g.point.x, y: w.frame.origin.y + p.y - g.point.y))
                 }
             }
         case .rolling:
@@ -206,7 +210,7 @@ final class Dozbit: NSObject, Touchlet, PointerHandler {
             engine.fingerVelocity(.zero)
             engine.setPressed(false)
             // Flick: release velocity from the last ~90ms, unless the finger paused.
-            if let last = samples.last, time - last.t < 0.05, let first = samples.first {
+            if !cancelled, let last = samples.last, time - last.t < 0.05, let first = samples.first {
                 let span = max(time - first.t, 1.0 / 120)
                 engine.fling(samples.reduce(SIMD2<Double>.zero) { $0 + $1.d } / span)
             }
@@ -241,6 +245,9 @@ final class Dozbit: NSObject, Touchlet, PointerHandler {
         if simd_length(d) > 0 { scrollSamples.append((t, d)) }
         scrollSamples.removeAll { t - $0.t > 0.09 }
         if e.phase.contains(.ended) || e.phase.contains(.cancelled) {
+            ScrollInjector.shared.release(coasting: false)
+        } else if e.phase == [] {
+            // A plain mouse wheel has no phases: every notch is a whole gesture.
             ScrollInjector.shared.release(coasting: false)
         }
         if e.phase.contains(.ended), let first = scrollSamples.first, let last = scrollSamples.last, t - last.t < 0.05 {

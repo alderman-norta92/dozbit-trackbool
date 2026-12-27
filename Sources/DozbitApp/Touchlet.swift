@@ -68,7 +68,12 @@ final class TouchletPanel: NSPanel {
         }
         setFrameAutosaveName(autosave)
         keepOnScreen()
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
+                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
+
+    /// A display was unplugged, or changed size: don't get left behind.
+    @objc private func screensChanged() { keepOnScreen() }
 
     /// Pull the panel fully back inside the visible area of its screen
     /// (never under the Dock or the menu bar, never off an edge).
@@ -83,6 +88,8 @@ final class TouchletPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         EventLog.write(EventLog.describe(event))
+        // A scroll we posted that landed on ourselves would feed back forever.
+        if event.type == .scrollWheel, ScrollInjector.isOwn(event.cgEvent) { return }
         if Self.isContact(event) { touchlet.contact() }
         super.sendEvent(event)
     }

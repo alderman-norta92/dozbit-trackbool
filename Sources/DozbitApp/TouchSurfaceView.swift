@@ -89,6 +89,17 @@ final class TouchSurfaceView: NSView {
 
     var hasActiveTouches: Bool { !activeTouches.isEmpty }
 
+    /// Let go of everything, for when the system stops telling us about a
+    /// finger (or the panel is hidden under it).
+    func releaseAll() {
+        let time = ProcessInfo.processInfo.systemUptime
+        var ids = activeTouches
+        if mouseDown { ids.insert(PointerRouting.mouseID) }
+        activeTouches.removeAll()
+        mouseDown = false
+        for id in ids { handler?.pointerEnded(id, at: .zero, time: time, cancelled: true) }
+    }
+
     private func id(_ t: NSTouch) -> AnyHashable { AnyHashable(t.identity as! NSObject) }
 
     // MARK: Mouse fallback
@@ -126,6 +137,11 @@ final class DirectTouchRecognizer: NSGestureRecognizer {
     required init?(coder: NSCoder) { fatalError() }
 
     private var surface: TouchSurfaceView? { view as? TouchSurfaceView }
+
+    override func reset() {
+        super.reset()
+        if surface?.hasActiveTouches == true { surface?.releaseAll() }
+    }
 
     override func touchesBegan(with event: NSEvent) {
         EventLog.write("touch began lag=\(Int((ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000))ms")
