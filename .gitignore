@@ -1,5 +1,1 @@
-.build/
-build/
-.swiftpm/
-.DS_Store
-xcuserdata/
+qml/shaders/ball.frag.qsb

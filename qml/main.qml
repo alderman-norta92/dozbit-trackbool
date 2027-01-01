@@ -30,6 +30,10 @@ Window {
     property real caughtUntil: 0
     property real twist: 0
     property real previousTwist: 0
+    property real hopOffset: 0
+    property real elapsed: 0
+    property real sphereRadius: Math.min(character.width * 0.29, character.height * 0.34)
+    property real sphereCenterY: character.height * 0.79 - sphereRadius * 0.76 - hopOffset
     property bool pressed: false
     property bool coasting: false
     property bool mischievous: true
@@ -63,6 +67,16 @@ Window {
     function updateFrame() {
         var now = Date.now();
         var dt = 0.016;
+        elapsed += dt;
+        if (hopStarted > 0) {
+            var hopT = (now - hopStarted) / 340;
+            if (hopT >= 1) {
+                hopStarted = 0;
+                hopOffset = 0;
+            } else {
+                hopOffset = Math.sin(hopT * Math.PI) * 28;
+            }
+        }
         if (coasting && !pressed) {
             roll += velocityX * dt / 128;
             tilt += velocityY * dt / 1200;
@@ -89,7 +103,8 @@ Window {
             trickExpression = "";
         if (now > caughtUntil && expression === "caught")
             expression = "awake";
-        character.requestPaint();
+        stage.requestPaint();
+        faceLayer.requestPaint();
     }
 
     Rectangle {
@@ -120,147 +135,142 @@ Window {
             font.letterSpacing: 4
         }
 
-        Canvas {
+        Item {
             id: character
             width: parent.width
             height: Math.max(320, parent.height - 105)
 
-            onPaint: {
-                var ctx = getContext("2d");
-                var w = width;
-                var h = height;
-                var cx = w / 2;
-                var ground = h * 0.79;
-                var radius = Math.min(w * 0.29, h * 0.34);
-                var hop = 0;
-                var now = Date.now();
-                var face = root.trickExpression || root.expression;
-                if (root.hopStarted > 0) {
-                    var hopT = (now - root.hopStarted) / 340;
-                    if (hopT >= 1)
-                        root.hopStarted = 0;
-                    else
-                        hop = Math.sin(hopT * Math.PI) * 28;
-                }
-                ctx.clearRect(0, 0, w, h);
-                ctx.save();
-                ctx.globalAlpha = 0.55;
-                ctx.fillStyle = "#09090d";
-                ctx.beginPath();
-                ctx.ellipse(cx, ground + 17, radius * 1.35, 18, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-                var rollerY = ground - 12 - hop * 0.18;
-                for (var i = 0; i < 2; ++i) {
-                    var rollerX = cx + (i === 0 ? -radius * 0.62 : radius * 0.62);
-                    var tip = ctx.createRadialGradient(rollerX, rollerY, 2, rollerX, rollerY, 20);
-                    tip.addColorStop(0, "#ffe3e0");
-                    tip.addColorStop(0.35, root.coasting ? "#ffa989" : "#fc8ab8");
-                    tip.addColorStop(1, "#9d638f");
+            Canvas {
+                id: stage
+                anchors.fill: parent
+
+                onPaint: {
+                    var ctx = getContext("2d");
+                    var w = width;
+                    var h = height;
+                    var cx = w / 2;
+                    var ground = h * 0.79;
+                    var radius = Math.min(w * 0.29, h * 0.34);
+                    var hop = root.hopOffset;
+                    ctx.clearRect(0, 0, w, h);
                     ctx.save();
-                    ctx.translate(rollerX, rollerY);
-                    ctx.rotate((root.roll * (i === 0 ? 1 : -1)) % 0.5);
-                    ctx.fillStyle = "#7b5d77";
+                    ctx.globalAlpha = 0.55;
+                    ctx.fillStyle = "#09090d";
                     ctx.beginPath();
-                    ctx.ellipse(0, 13, radius * 0.37, 17, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = tip;
-                    ctx.beginPath();
-                    ctx.ellipse(0, 0, radius * 0.37, 17, 0, 0, Math.PI * 2);
+                    ctx.ellipse(cx, ground + 17, radius * 1.35, 18, 0, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.restore();
-                }
-                ctx.fillStyle = "#40334b";
-                ctx.beginPath();
-                ctx.moveTo(cx - radius * 1.38, ground + 3);
-                ctx.quadraticCurveTo(cx, ground + 35, cx + radius * 1.38, ground + 3);
-                ctx.lineTo(cx + radius * 1.3, ground + 18);
-                ctx.quadraticCurveTo(cx, ground + 48, cx - radius * 1.3, ground + 18);
-                ctx.closePath();
-                ctx.fill();
-                var ballY = ground - radius * 0.76 - hop;
-                var ballGradient = ctx.createRadialGradient(cx - radius * 0.42, ballY - radius * 0.55, radius * 0.08, cx, ballY, radius * 1.25);
-                ballGradient.addColorStop(0, "#d4a9e7");
-                ballGradient.addColorStop(0.52, "#976bb4");
-                ballGradient.addColorStop(1, "#49365e");
-                ctx.fillStyle = ballGradient;
-                ctx.beginPath();
-                ctx.arc(cx, ballY, radius, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(cx, ballY, radius * 0.985, 0, Math.PI * 2);
-                ctx.clip();
-                ctx.translate(cx, ballY);
-                ctx.rotate(root.roll);
-                ctx.strokeStyle = "rgba(49, 29, 68, 0.34)";
-                ctx.lineWidth = 8;
-                for (var stripe = -5; stripe <= 5; ++stripe) {
-                    ctx.beginPath();
-                    ctx.moveTo(-radius * 1.5, stripe * 34);
-                    for (var x = -radius * 1.5; x <= radius * 1.5; x += 12)
-                        ctx.lineTo(x, stripe * 34 + Math.sin(x / 25) * 9);
-                    ctx.stroke();
-                }
-                ctx.restore();
-                ctx.save();
-                ctx.translate(cx, ballY);
-                ctx.rotate(root.twist + root.tilt);
-                var blink = (Math.sin(now / 2300) > 0.994) ? 0.05 : 1;
-                var leftOpen = face === "asleep" || face === "petted" ? 0 : face === "sly" ? 0.08 : face === "caught" ? 1 : 0.72;
-                var rightOpen = face === "asleep" || face === "petted" ? 0 : face === "sly" ? 0.55 : face === "caught" ? 1 : 0.72;
-                leftOpen *= blink;
-                rightOpen *= blink;
-                var eyeY = -radius * 0.05;
-                var eyeOffset = radius * 0.37;
-                function drawEye(ex, openness, gaze) {
-                    if (openness < 0.12) {
-                        ctx.strokeStyle = "#35213f";
-                        ctx.lineWidth = 5;
-                        ctx.lineCap = "round";
+                    var rollerY = ground - 12 - hop * 0.18;
+                    for (var i = 0; i < 2; ++i) {
+                        var rollerX = cx + (i === 0 ? -radius * 0.62 : radius * 0.62);
+                        var tip = ctx.createRadialGradient(rollerX, rollerY, 2, rollerX, rollerY, 20);
+                        tip.addColorStop(0, "#ffe3e0");
+                        tip.addColorStop(0.35, root.coasting ? "#ffa989" : "#fc8ab8");
+                        tip.addColorStop(1, "#9d638f");
+                        ctx.save();
+                        ctx.translate(rollerX, rollerY);
+                        ctx.rotate((root.roll * (i === 0 ? 1 : -1)) % 0.5);
+                        ctx.fillStyle = "#7b5d77";
                         ctx.beginPath();
-                        ctx.moveTo(ex - 15, eyeY);
-                        ctx.quadraticCurveTo(ex, eyeY + 9, ex + 15, eyeY - 1);
-                        ctx.stroke();
-                    } else {
-                        ctx.fillStyle = "#fff1ea";
-                        ctx.beginPath();
-                        ctx.ellipse(ex, eyeY, 16, 20 * openness, 0, 0, Math.PI * 2);
+                        ctx.ellipse(0, 13, radius * 0.37, 17, 0, 0, Math.PI * 2);
                         ctx.fill();
-                        ctx.fillStyle = "#35213f";
+                        ctx.fillStyle = tip;
                         ctx.beginPath();
-                        ctx.ellipse(ex + gaze, eyeY - 1, 6, 9 * openness, 0, 0, Math.PI * 2);
+                        ctx.ellipse(0, 0, radius * 0.37, 17, 0, 0, Math.PI * 2);
                         ctx.fill();
-                        ctx.fillStyle = "#fff";
-                        ctx.beginPath();
-                        ctx.arc(ex + gaze - 2, eyeY - 5, 2, 0, Math.PI * 2);
-                        ctx.fill();
+                        ctx.restore();
                     }
-                }
-                drawEye(-eyeOffset, leftOpen, face === "sly" ? 5 : 0);
-                drawEye(eyeOffset, rightOpen, face === "sly" ? -5 : 0);
-                ctx.strokeStyle = "#422746";
-                ctx.lineWidth = 4;
-                ctx.lineCap = "round";
-                ctx.beginPath();
-                if (face === "petted") {
-                    ctx.moveTo(-18, radius * 0.31);
-                    ctx.quadraticCurveTo(0, radius * 0.42, 18, radius * 0.31);
-                } else {
-                    ctx.moveTo(-16, radius * 0.31);
-                    ctx.quadraticCurveTo(4, radius * (face === "caught" ? 0.48 : 0.28), 25, radius * 0.27);
-                }
-                ctx.stroke();
-                if (face === "caught") {
-                    ctx.fillStyle = "rgba(255, 143, 166, 0.35)";
+                    ctx.fillStyle = "#40334b";
                     ctx.beginPath();
-                    ctx.arc(-radius * 0.58, radius * 0.24, 10, 0, Math.PI * 2);
-                    ctx.arc(radius * 0.58, radius * 0.24, 10, 0, Math.PI * 2);
+                    ctx.moveTo(cx - radius * 1.38, ground + 3);
+                    ctx.quadraticCurveTo(cx, ground + 35, cx + radius * 1.38, ground + 3);
+                    ctx.lineTo(cx + radius * 1.3, ground + 18);
+                    ctx.quadraticCurveTo(cx, ground + 48, cx - radius * 1.3, ground + 18);
+                    ctx.closePath();
                     ctx.fill();
                 }
-                ctx.restore();
-                if (root.hopStarted > 0)
-                    requestPaint();
+            }
+
+            ShaderEffect {
+                id: sphere
+                width: root.sphereRadius * 2
+                height: width
+                x: (character.width - width) / 2
+                y: root.sphereCenterY - height / 2
+                property real roll: root.roll
+                property real time: root.elapsed
+                fragmentShader: Qt.resolvedUrl("shaders/ball.frag.qsb")
+            }
+
+            Canvas {
+                id: faceLayer
+                anchors.fill: parent
+
+                onPaint: {
+                    var ctx = getContext("2d");
+                    var cx = width / 2;
+                    var radius = root.sphereRadius;
+                    var face = root.trickExpression || root.expression;
+                    var now = Date.now();
+                    var ballY = root.sphereCenterY;
+                    ctx.clearRect(0, 0, width, height);
+                    ctx.save();
+                    ctx.translate(cx, ballY);
+                    ctx.rotate(root.twist + root.tilt);
+                    var blink = (Math.sin(now / 2300) > 0.994) ? 0.05 : 1;
+                    var leftOpen = face === "asleep" || face === "petted" ? 0 : face === "sly" ? 0.08 : face === "caught" ? 1 : 0.72;
+                    var rightOpen = face === "asleep" || face === "petted" ? 0 : face === "sly" ? 0.55 : face === "caught" ? 1 : 0.72;
+                    leftOpen *= blink;
+                    rightOpen *= blink;
+                    var eyeY = -radius * 0.05;
+                    var eyeOffset = radius * 0.37;
+                    function drawEye(ex, openness, gaze) {
+                        if (openness < 0.12) {
+                            ctx.strokeStyle = "#35213f";
+                            ctx.lineWidth = 5;
+                            ctx.lineCap = "round";
+                            ctx.beginPath();
+                            ctx.moveTo(ex - 15, eyeY);
+                            ctx.quadraticCurveTo(ex, eyeY + 9, ex + 15, eyeY - 1);
+                            ctx.stroke();
+                        } else {
+                            ctx.fillStyle = "#fff1ea";
+                            ctx.beginPath();
+                            ctx.ellipse(ex, eyeY, 16, 20 * openness, 0, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillStyle = "#35213f";
+                            ctx.beginPath();
+                            ctx.ellipse(ex + gaze, eyeY - 1, 6, 9 * openness, 0, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillStyle = "#fff";
+                            ctx.beginPath();
+                            ctx.arc(ex + gaze - 2, eyeY - 5, 2, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                    drawEye(-eyeOffset, leftOpen, face === "sly" ? 5 : 0);
+                    drawEye(eyeOffset, rightOpen, face === "sly" ? -5 : 0);
+                    ctx.strokeStyle = "#422746";
+                    ctx.lineWidth = 4;
+                    ctx.lineCap = "round";
+                    ctx.beginPath();
+                    if (face === "petted") {
+                        ctx.moveTo(-18, radius * 0.31);
+                        ctx.quadraticCurveTo(0, radius * 0.42, 18, radius * 0.31);
+                    } else {
+                        ctx.moveTo(-16, radius * 0.31);
+                        ctx.quadraticCurveTo(4, radius * (face === "caught" ? 0.48 : 0.28), 25, radius * 0.27);
+                    }
+                    ctx.stroke();
+                    if (face === "caught") {
+                        ctx.fillStyle = "rgba(255, 143, 166, 0.35)";
+                        ctx.beginPath();
+                        ctx.arc(-radius * 0.58, radius * 0.24, 10, 0, Math.PI * 2);
+                        ctx.arc(radius * 0.58, radius * 0.24, 10, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
             }
 
             MouseArea {
@@ -333,7 +343,7 @@ Window {
                 onRotationChanged: {
                     root.twist += (rotation - root.previousTwist) * Math.PI / 180;
                     root.previousTwist = rotation;
-                    character.requestPaint();
+                    faceLayer.requestPaint();
                 }
             }
         }
