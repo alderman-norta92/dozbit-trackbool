@@ -1,7 +1,27 @@
 # Dozbit
 
-A little trackball for your Mac that scrolls whatever you're working in, and
-pretends to be asleep when you're not looking.
+A little trackball character who rolls, naps, and pretends to be asleep when
+you're not looking.
+
+## Linux / Arch Linux (QML)
+
+The QML version runs as a regular Wayland window, including under niri. On a
+Raspberry Pi 500, install Qt Quick and the Wayland platform plugin:
+
+```sh
+sudo pacman -S qt6-declarative qt6-wayland
+./run-qml.sh
+```
+
+Drag Dozbit to roll, flick to coast, tap to hop, and use a two-finger twist to
+spin him. Mischief can be toggled in the window. Niri treats him as an ordinary
+window, so floating behavior can be configured in your niri window rules.
+
+This version intentionally does not send scroll events to other applications:
+Wayland does not allow an ordinary client to inject input into other windows.
+The original macOS implementation and its system-scroll feature remain below.
+
+## Original macOS app
 
 <p>
   <img src="docs/nap.png" width="300" alt="Animation: Dozbit, a purple ball with zigzags resting on two coral rollers, falls asleep, then opens one eye to check on you">
@@ -27,7 +47,7 @@ His roller tips glow pink at rest, apricot at speed and lilac when he's petted.
 you touch him, and they never scroll, move him or make a sound. If you'd rather
 he behaved, turn off **Mischief** in the menu bar.
 
-## Build and run
+## Build and run (macOS)
 
 You need Xcode 27 or later (he uses the macOS 27 SDK for direct touch). The
 deployment target is macOS 14.
